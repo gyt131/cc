@@ -1,0 +1,213 @@
+Week2: Create IPC, Messaging, and Publish/Subscribe –
+Description
+1. IPC (Inter-Process Communication)
+Inter-Process Communication (IPC) refers to the set of mechanisms that enable processes
+
+to exchange data and coordinate their actions. Since processes run independently and often in
+isolated memory spaces, IPC provides structured ways to share information.
+Common IPC Mechanisms
+ Pipes – Unidirectional communication, often used between parent and child processes.
+ Named Pipes (FIFOs) – Like pipes but accessible by unrelated processes.
+ Message Queues – Allow processes to send and receive discrete messages.
+ Shared Memory – Fastest method; processes share a memory segment for direct access.
+ Semaphores/Mutexes – Used for synchronization to avoid race conditions.
+ Sockets – Allow communication between processes on the same or different machines.
+Use Cases
+ Operating system services
+ Client-server communication
+ Synchronization between multiple processes
+ Real-time data exchange
+Creating IPC
+
+
+Step 1: Setup Your Environment
+Check by running:
+Python --version
+Create a working directory for the lab and change to your directory:
+Mkdir week2
+Cd week2
+Step 2: Pipes IPC Example
+Create two Python files in your week2 folder:
+1. write the following code in writer.py file:
+import os, sys
+message = "Hello from writer!"
+os.write(sys.stdout.fileno(), message.encode())
+2. write the following code in reader.py file:
+import sys
+data = sys.stdin.buffer.read()
+print("Reader received:", data.decode())
+3. Run them together in one terminal by piping output from writer to reader:
+python writer.py | python reader.py
+output:
+Reader received: Hello from writer!
+Creating Shared Memory IPC:
+ Shared memory IPC (Inter-Process Communication using shared memory) is a method
+where two or more processes access the same region of memory so they can exchange
+data extremely fast.
+ It is the fastest IPC mechanism because data does not need to be copied between processes
+— it is placed in one memory segment that all participating processes can read/write.
+Create a Python script named shared_memory.py in your working directory.
+Write the following code inside shared_memory.py file
+from multiprocessing import Process, Value
+import time
+def writer(val):
+for i in range(5):
+val.value = i
+print("Writer wrote:", i)
+time.sleep(1)
+def reader(val):
+last = -1
+while True:
+if val.value != last:
+print("Reader read:", val.value)
+last = val.value
+if val.value == 4:
+break
+if __name__ == "__main__":
+number = Value('i', 0)
+p1 = Process(target=writer, args=(number,))
+p2 = Process(target=reader, args=(number,))
+p1.start()
+p2.start()
+p1.join()
+p2.join()
+Run the script in your terminal (within your week2 folder)
+python shared_memory.py
+output:
+the writer process updating the shared integer and the reader process printing the updated values.
+
+
+
+2. Messaging:
+Messaging is a communication method where processes or systems exchange information in the form of
+messages rather than shared memory.
+Characteristics
+ Asynchronous – Sender and receiver do not need to be active at the same time.
+ Reliable delivery (depending on system) – Messages are stored until the receiver
+consumes them.
+ Decoupled communication – Processes don’t need to know each other directly.
+Examples
+ Message queues (POSIX, System V)
+ Middleware like RabbitMQ, ZeroMQ, Kafka
+ OS-level mailboxes
+Advantages
+ Loose coupling
+ Scalability
+ Easier error handling
+ Good for distributed systems
+Create Message Queue IPC :
+Create a Python script named message_queue.py and write the following code inside it.
+from multiprocessing import Process, Queue
+import time
+def producer(q):
+messages = ["one", "two", "three"]
+for msg in messages:
+print("Producer sent:", msg)
+q.put(msg)
+time.sleep(1)
+q.put("END")
+def consumer(q):
+while True:
+msg = q.get()
+print("Consumer received:", msg)
+if msg == "END":
+break
+if __name__ == "__main__":
+q = Queue()
+p1 = Process(target=producer, args=(q,))
+p2 = Process(target=consumer, args=(q,))
+p1.start()
+p2.start()
+p1.join()
+p2.join()
+Run it using:
+python message_queue.py
+output:
+producer putting messages in the queue and consumer reading them.
+Socket IPC:
+ Socket IPC (Inter-Process Communication using sockets) is a method that allows different
+processes to communicate with each other by sending data through sockets.
+ In simple terms Socket IPC is like giving each process a “virtual network port” so they can
+send messages back and forth — even if they’re on the same machine.
+Create Socket IPC:
+ Create two Python files: socket_server.py and socket_client.py.
+Write the following code into socket_server.py:
+import socket
+server = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
+server.bind(("localhost", 9000))
+server.listen(1)
+print("Server waiting...")
+conn, addr = server.accept()
+print("Connected:", addr)
+data = conn.recv(1024).decode()
+print("Server received:", data)
+conn.send(b"Hello Client")
+conn.close()
+write the following code into socket_client.py:
+import socket
+client = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
+client.connect(("localhost", 9000))
+client.send(b"Hello Server")
+print("Client received:", client.recv(1024).decode())
+client.close()
+Run :
+In the first terminal, run the server:
+python socket_server.py
+In the second terminal, run the client:
+python socket_client.py
+output:
+the server print the client message and client print the server response.
+3. Publish/Subscribe (Pub/Sub)
+The publish/subscribe pattern is a messaging model where senders (publishers) send
+messages to a topic, and receivers (subscribers) get messages from the topics they subscribe
+to.
+How It Works
+1. Publisher sends a message to a topic (not directly to a subscriber).
+2. Broker or message system routes the message.
+3. Subscribers receive messages only from topics they are interested in.
+Features
+ Decoupling of producers and consumers
+ Many-to-many communication
+ Event-driven architecture support
+Examples
+ MQTT (IoT communication)
+ Redis Pub/Sub
+ Apache Kafka topics
+ ROS topics (robotics)
+ Google Cloud Pub/Sub
+Use Cases
+ Real-time notifications
+ IoT sensor networks
+ Logging and monitoring systems
+ Distributed systems and microservices
+Create Publish/Subscribe with ZeroMQ
+Step 1: First, install the ZeroMQ Python library:
+pip install pyzmq
+Step 2: Create two files publisher.py and subscriber.py.
+1. Write the following into publisher.py file
+import zmq
+import time
+context = zmq.Context()
+socket = context.socket(zmq.PUB)
+socket.bind("tcp://*:5556") # Bind to port 5556
+while True:
+msg = f"update: time={time.time()}"
+print("Publisher sent:", msg)
+socket.send_string(msg)
+time.sleep(1)
+2.Write the following code into subscriber.py file:
+import zmq
+context = zmq.Context()
+socket = context.socket(zmq.SUB)
+socket.connect("tcp://localhost:5556") # Connect to publisher
+socket.setsockopt_string(zmq.SUBSCRIBE, "update") # Subscribe to messages with prefix "update"
+while True:
+msg = socket.recv_string()
+print("Subscriber received:", msg)
+Run:
+In one terminal, run:
+python publisher.py
+In another terminal, run:
+python subscriber.py
+output :
+the publisher print the messages it sends, and the subscriber receive those messages live.
